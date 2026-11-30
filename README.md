@@ -1,6 +1,6 @@
 # Store Inventory Management
 
-I built this project to see how an employee inventory tool and a customer storefront could share the same product catalog.
+I built this project to see how an web interface for businesses would allow employee inventory tool and a customer storefront to share the same product catalog and process customer requests.
 
 ## Try it
 
