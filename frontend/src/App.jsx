@@ -1,12 +1,30 @@
 import { useState, useEffect } from 'react';
 import './App.css';
 
-const API = 'http://localhost:8080/products';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
+async function ensureSuccess(response, fallback) {
+  if (!response.ok) {
+    const problem = await response.json().catch(() => null);
+    throw new Error(problem?.detail || fallback);
+  }
+}
+
+const API = `${API_BASE_URL.replace(/\/+$/, '')}/products`;
+
+async function fetchProducts(signal) {
+  const response = await fetch(API, { signal });
+  await ensureSuccess(response, 'Failed to load products');
+  return response.json();
+}
 
 function App() {
   const [products, setProducts] = useState([]);
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
+  const [quantity, setQuantity] = useState('0');
+  const [originalQuantity, setOriginalQuantity] = useState(null);
+  const [description, setDescription] = useState('');
+  const [imageUrl, setImageUrl] = useState('');
   const [editingId, setEditingId] = useState(null);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
@@ -34,20 +52,18 @@ function App() {
   // READ
   async function loadProducts() {
     try {
-      const response = await fetch(API);
-
-      if (!response.ok) {
-        throw new Error('Failed to load products');
-      }
-
-      setProducts(await response.json());
+      setProducts(await fetchProducts());
     } catch (err) {
       setError(err.message);
     }
   }
 
   useEffect(() => {
-    loadProducts();
+    const controller = new AbortController();
+    fetchProducts(controller.signal).then(setProducts, err => {
+      if (err.name !== 'AbortError') setError(err.message);
+    });
+    return () => controller.abort();
   }, []);
 
   // CREATE and UPDATE
@@ -81,7 +97,11 @@ function App() {
 
     const product = {
       name: trimmedName,
-      price: numericPrice
+      price: numericPrice,
+      imageUrl: imageUrl.trim(),
+      description: description.trim(),
+      ...(editingId === null || Number(quantity) !== originalQuantity
+        ? { quantity: Number(quantity), expectedQuantity: originalQuantity } : {}),
     };
 
     const isEditing = editingId !== null;
@@ -98,9 +118,7 @@ function App() {
         }
       );
 
-      if (!response.ok) {
-        throw new Error('Failed to save product');
-      }
+      await ensureSuccess(response, 'Failed to save product');
 
       resetForm();
       await loadProducts();
@@ -115,12 +133,20 @@ function App() {
     setEditingId(product.id);
     setName(product.name);
     setPrice(product.price);
+    setQuantity(String(product.quantity));
+    setOriginalQuantity(product.quantity);
+    setImageUrl(product.imageUrl || '');
+    setDescription(product.description || '');
   }
 
   // RESET FORM
   function resetForm() {
     setName('');
     setPrice('');
+    setQuantity('0');
+    setOriginalQuantity(null);
+    setImageUrl('');
+    setDescription('');
     setEditingId(null);
     setError('');
   }
@@ -136,9 +162,7 @@ function App() {
         method: 'DELETE'
       });
 
-      if (!response.ok) {
-        throw new Error('Failed to delete product');
-      }
+      await ensureSuccess(response, 'Failed to delete product');
 
       if (editingId === id) resetForm();
 
@@ -153,7 +177,7 @@ function App() {
     <div className="app-container">
       <header className="hero">
         <span className="eyebrow">
-          INVENTORY SYSTEM / V1.0
+          INVENTORY SYSTEM / V1.1
         </span>
 
         <h1>Store Inventory Management</h1>
@@ -211,6 +235,19 @@ function App() {
             />
           </div>
 
+          <div className="input-group">
+            <label htmlFor="quantity">Stock quantity</label>
+            <input id="quantity" type="number" min="0" max="2147483647" step="1"
+              value={quantity} onChange={event => setQuantity(event.target.value)} required />
+          </div>
+          <div className="input-group">
+            <label htmlFor="photo">Product photo URL</label>
+            <input id="photo" type="url" placeholder="https://…" maxLength="2048"
+              value={imageUrl} onChange={event => setImageUrl(event.target.value)} />
+            <label htmlFor="description">Description</label>
+            <textarea id="description" rows={3} maxLength={1000}
+              value={description} onChange={event => setDescription(event.target.value)} />
+          </div>
           <div className="button-group">
             <button
               type="submit"
@@ -276,6 +313,7 @@ function App() {
                 <th>SKU</th>
                 <th>Product Name</th>
                 <th>Price</th>
+                <th>Stock</th>
                 <th>Actions</th>
               </tr>
             </thead>
@@ -292,6 +330,7 @@ function App() {
                       ${Number(product.price).toFixed(2)}
                     </td>
 
+                    <td>{product.quantity}</td>
                     <td>
                       <div className="action-buttons">
                         <button
@@ -313,7 +352,7 @@ function App() {
                 ))
               ) : (
                 <tr>
-                  <td colSpan="5" className="empty-state">
+                  <td colSpan="6" className="empty-state">
                     {products.length === 0
                       ? 'No products found. Add your first product.'
                       : 'No products match your search.'}

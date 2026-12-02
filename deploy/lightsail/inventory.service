@@ -1,0 +1,18 @@
+[Unit]
+Description=Store Inventory Spring Boot API
+After=postgresql.service
+Requires=postgresql.service
+
+[Service]
+User=inventory
+EnvironmentFile=/etc/store-inventory.env
+ExecStart=/usr/bin/java -Xms64m -Xmx256m -XX:+UseSerialGC -jar /opt/store-inventory/productapi.jar --server.address=127.0.0.1 --server.forward-headers-strategy=framework --server.tomcat.threads.max=24 --spring.datasource.hikari.maximum-pool-size=4 --spring.jpa.show-sql=false
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target

@@ -25,3 +25,8 @@ Thumbs.db
 
 # Logs
 *.log
+# Local Lightsail SSH material
+/deploy/lightsail/*.key*.pub
+/inventory-backup*.dump
+
+/.local-backups/

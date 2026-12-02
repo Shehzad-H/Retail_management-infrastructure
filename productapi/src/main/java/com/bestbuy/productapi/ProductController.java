@@ -7,8 +7,8 @@ import java.util.List;
 @RestController
 @RequestMapping("/products")
 @CrossOrigin(origins = {
-    "http://localhost:5173",
-    "http://localhost:5174"
+    "${app.cors.employee-origin:http://localhost:5173}",
+    "${app.cors.customer-origin:http://localhost:5174}"
 })
 public class ProductController {
 

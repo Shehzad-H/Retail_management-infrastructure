@@ -44,7 +44,7 @@ class ProductControllerTest {
         existingProduct.setId(1L);
         existingProduct.setSku("1000001");
 
-        when(repository.findById(1L))
+        when(repository.lockById(1L))
             .thenReturn(Optional.of(existingProduct));
 
         when(repository.findBySku("1000001"))

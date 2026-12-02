@@ -19,6 +19,17 @@ public class Product {
 
     private double price;
 
+    private Integer quantity;
+
+    @jakarta.persistence.Transient
+    private Integer expectedQuantity;
+
+    @Column(length = 2048)
+    private String imageUrl;
+
+    @Column(length = 1000)
+    private String description;
+
     // Unique seven-digit product identifier
     @Column(unique = true, length = 7)
     private String sku;
@@ -66,4 +77,12 @@ public class Product {
     public void setSku(String sku) {
         this.sku = sku;
     }
+    public void setExpectedQuantity(Integer expectedQuantity) { this.expectedQuantity = expectedQuantity; }
+    public Integer expectedQuantity() { return expectedQuantity; }
+    public Integer getQuantity() { return quantity; }
+    public void setQuantity(Integer quantity) { this.quantity = quantity; }
+    public String getDescription() { return description; }
+    public void setDescription(String description) { this.description = description; }
+    public String getImageUrl() { return imageUrl; }
+    public void setImageUrl(String imageUrl) { this.imageUrl = imageUrl; }
 }

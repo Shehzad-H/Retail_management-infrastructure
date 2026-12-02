@@ -1,34 +1,50 @@
 # Store Inventory Management
 
-I built this project to see how an web interface for businesses would allow employee inventory tool and a customer storefront to share the same product catalog and process customer requests.
+A full-stack inventory application with an employee dashboard and a customer storefront. Employees can add, edit, delete, and search products. Customers can browse the catalog and open product detail pages. Both interfaces use the same product API and PostgreSQL database.
 
-## Try it
+| Component | Stack | Local address |
+| --- | --- | --- |
+| Employee dashboard | React, Vite | [localhost:5173](http://localhost:5173) |
+| Customer storefront | React, Vite | [localhost:5174](http://localhost:5174) |
+| Product API | Java 21, Spring Boot, Flyway | [localhost:8080/products](http://localhost:8080/products) |
 
-**[Open the live storefront](https://3.141.57.5/)**. You can browse the catalog, search for a product, and open its detail page.
+## Try the live demo
 
-The [employee dashboard](https://3.141.57.5/employee/) is password-protected. To try adding, editing, or deleting products, run the project locally.
+**[Open the storefront](https://3.141.57.5/)** to browse 100 fictional technology listings, try shopping help, and place a simulated order. The [employee dashboard](https://3.141.57.5/employee/) requires authentication. Run the project locally to try the employee workflow.
 
-## How it fits together
+## Version 1.1
 
-There are two React apps, one for employees and one for customers. Both call the same Spring Boot REST API. Product data lives in PostgreSQL, and Flyway runs the database migrations at startup. The demo runs on AWS Lightsail.
+Employees can set stock quantities and add, replace, or remove an HTTPS product photo URL. Existing products start with zero stock after migration. Update their quantities in the dashboard before selling them.
 
-## Run it locally
+The storefront includes original category illustrations, mobile catalog and cart layouts, typo-tolerant search, and in-stock suggestions filtered by category, price, and product keywords. The cart supports a simulated checkout. The API calculates order totals, checks stock transactionally, and stores orders in PostgreSQL. Order history is scoped to a random browser key, so it is available in the same browser profile. Checkout never asks for card details.
 
-You'll need Java 21, Node.js 22.13 or newer on the Node 22 release line, npm, and PostgreSQL. Create an empty PostgreSQL database named `productdb`.
+## Run locally
 
-From the repo root:
+Install Java 21, Node.js 22.13 or later on the Node 22 release line, npm, and PostgreSQL. Create an empty PostgreSQL database named `productdb`. Flyway creates the product table when the API starts.
 
-```bash
+Install the frontend dependencies from the repository root.
+
+```sh
 npm --prefix frontend ci
 npm --prefix customer-frontend ci
-export DB_PASSWORD='your-local-password'
-bash start.sh
 ```
 
-The default database connection is `localhost:5432/productdb` with user `postgres`. Set `DB_URL` or `DB_USERNAME` if your setup differs.
+Set `DB_PASSWORD` to your local database password. The API defaults to the `postgres` user at `localhost:5432/productdb`. Set `DB_USERNAME` or `DB_URL` if your database uses different settings.
 
-- [Employee dashboard](http://localhost:5173) in `frontend/`
-- [Customer storefront](http://localhost:5174) in `customer-frontend/`
-- [Product API](http://localhost:8080/products) in `productapi/`
+Start all three applications with `bash start.sh`. Open the employee dashboard to add a product, then open the storefront to see it. To populate 50 fictional sample items after the API starts, run `psql -h localhost -U postgres -d productdb -f deploy/lightsail/add-demo-products.sql` with your local database settings. Press Ctrl+C in the terminal to stop the applications.
 
-Add a product in the employee dashboard, then refresh the storefront to see the shared catalog in action.
+## Build and test
+
+```sh
+npm --prefix frontend run build
+npm --prefix customer-frontend run build
+(cd productapi && ./mvnw test)
+```
+
+The Spring Boot integration test requires the configured PostgreSQL database.
+
+## Repository layout
+
+- [`frontend/`](frontend/) contains the employee dashboard.
+- [`customer-frontend/`](customer-frontend/) contains the storefront.
+- [`productapi/`](productapi/) contains the REST API, database migration, and backend tests.

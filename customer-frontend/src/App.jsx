@@ -1,11 +1,16 @@
 import { useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Link } from 'react-router-dom';
 import ProductDetails from './ProductDetails';
+import { PRODUCTS_URL, request } from './api';
+import { matchesProduct, productCategory } from './catalog';
+import Checkout from './Checkout';
+import ProductImage from './ProductImage';
+import ShoppingAssistant from './ShoppingAssistant';
 import './App.css';
 
-const API = 'http://localhost:8080/products';
+const featuredCategories = ['laptop', 'monitor', 'phone', 'headphones'];
 
-function Catalog() {
+function Catalog({ count }) {
   const [products, setProducts] = useState([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -15,14 +20,7 @@ function Catalog() {
   useEffect(() => {
     async function loadProducts() {
       try {
-        const response = await fetch(API);
-
-        if (!response.ok) {
-          throw new Error('Unable to retrieve products');
-        }
-
-        const data = await response.json();
-        setProducts(data);
+        setProducts(await request(PRODUCTS_URL));
       } catch (err) {
         setError(err.message);
       } finally {
@@ -33,44 +31,33 @@ function Catalog() {
     loadProducts();
   }, []);
 
-  // TOKEN-BASED SEARCH
-  const searchTokens = search
-    .toLowerCase()
-    .trim()
-    .split(/\s+/)
+  const filteredProducts = products.filter(product => matchesProduct(product, search));
+  const featuredProducts = search.trim() ? [] : featuredCategories
+    .map(category => filteredProducts.find(product => product.quantity > 0 && productCategory(product)?.id === category))
     .filter(Boolean);
-
-  const filteredProducts = products.filter(product => {
-    const searchableText = [
-      product.name,
-      product.sku
-    ]
-      .join(' ')
-      .toLowerCase();
-
-    return searchTokens.every(token =>
-      searchableText.includes(token)
-    );
-  });
+  const catalogProducts = [
+    ...featuredProducts,
+    ...filteredProducts.filter(product => !featuredProducts.includes(product)),
+  ];
 
   return (
     <div className="store">
 
       <header className="navbar">
         <div className="logo">store.</div>
-        <span className="nav-text">Explore products</span>
+        <Link className="catalog-cart-link" to="/cart">Cart ({count})</Link>
       </header>
 
       <main className="store-container">
 
         <section className="hero">
           <span className="eyebrow">
-            DISCOVER OUR COLLECTION
+            INDEPENDENT PORTFOLIO DEMO
           </span>
 
-          <h1>Find your next favorite.</h1>
+          <h1>Shop products</h1>
 
-          <p>Explore our latest products and prices.</p>
+          <p>Browse the sample catalog and try a simulated checkout. No real purchases or charges.</p>
 
           <input
             className="search-input"
@@ -85,7 +72,7 @@ function Catalog() {
         <section className="catalog">
 
           <div className="catalog-header">
-            <h2>Explore products</h2>
+            <h2>Products</h2>
             <span>{filteredProducts.length} results</span>
           </div>
 
@@ -111,15 +98,13 @@ function Catalog() {
 
           <div className="product-grid">
 
-            {filteredProducts.map(product => (
+            {catalogProducts.map(product => (
               <Link
                 to={`/products/${product.sku}`}
                 className="product-card"
                 key={product.id}
               >
-                <div className="product-image">
-                  {product.name.charAt(0).toUpperCase()}
-                </div>
+                <ProductImage product={product} className="product-image" />
 
                 <div className="product-info">
                   <span className="product-id">
@@ -127,6 +112,7 @@ function Catalog() {
                   </span>
 
                   <h3>{product.name}</h3>
+                  <p>{product.quantity > 0 ? "In stock" : "Out of stock"}</p>
 
                   <p className="price">
                     ${Number(product.price).toFixed(2)}
@@ -138,27 +124,44 @@ function Catalog() {
           </div>
         </section>
 
-        <footer>
-          Store · Product Catalog
-        </footer>
-
       </main>
+      <ShoppingAssistant products={products} loading={loading} error={error} />
     </div>
   );
 }
 
 // Application routing
 function App() {
+  const [cart, setCart] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('store.cart')) || {}; }
+    catch { return {}; }
+  });
+  useEffect(() => {
+    localStorage.setItem('store.cart', JSON.stringify(cart));
+  }, [cart]);
+
+  function addProduct(product) {
+    setCart(current => ({
+      ...current,
+      [product.sku]: Math.min(product.quantity, 999, (current[product.sku] || 0) + 1),
+    }));
+  }
+
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<Catalog />} />
+        <Route path="/" element={<Catalog count={Object.values(cart).reduce((sum, quantity) => sum + quantity, 0)} />} />
 
         <Route
           path="/products/:sku"
-          element={<ProductDetails />}
+          element={<ProductDetails cart={cart} addProduct={addProduct} />}
         />
+        <Route path="/cart" element={<Checkout cart={cart} setCart={setCart} />} />
       </Routes>
+      <footer className="portfolio-notice">
+        <p><strong>Independent portfolio demo.</strong> Product listings, prices, and checkout are simulated.</p>
+        <p>Product illustrations represent categories and may differ from individual listings.</p>
+      </footer>
     </BrowserRouter>
   );
 }

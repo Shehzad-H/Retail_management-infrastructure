@@ -5,6 +5,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.net.URI;
 import java.util.List;
 
 @Service
@@ -36,6 +37,7 @@ public class ProductService {
         validateProduct(product);
 
         // Prevent client-supplied IDs and SKUs
+        if (product.getQuantity() == null) product.setQuantity(0);
         product.setId(null);
         product.setSku(null);
 
@@ -54,10 +56,26 @@ public class ProductService {
 
         Product existingProduct = findProductById(id);
 
+        boolean updateDescription = updatedProduct.getDescription() != null;
+        boolean updateImage = updatedProduct.getImageUrl() != null;
         validateProduct(updatedProduct);
+
+        if (updatedProduct.expectedQuantity() != null
+                && !updatedProduct.expectedQuantity().equals(existingProduct.getQuantity())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Stock changed. Reload the product and try again.");
+        }
 
         existingProduct.setName(updatedProduct.getName());
         existingProduct.setPrice(updatedProduct.getPrice());
+        if (updatedProduct.getQuantity() != null) {
+            existingProduct.setQuantity(updatedProduct.getQuantity());
+        }
+        if (updateDescription) {
+            existingProduct.setDescription(updatedProduct.getDescription());
+        }
+        if (updateImage) {
+            existingProduct.setImageUrl(updatedProduct.getImageUrl());
+        }
 
         return productRepository.save(existingProduct);
     }
@@ -72,7 +90,7 @@ public class ProductService {
 
     // INTERNAL: Find product by database ID
     private Product findProductById(Long id) {
-        return productRepository.findById(id)
+        return productRepository.lockById(id)
             .orElseThrow(() -> new ResponseStatusException(
                 HttpStatus.NOT_FOUND, "Product not found"
             ));
@@ -108,12 +126,39 @@ public class ProductService {
 
         product.setName(normalizedName);
 
+        if (product.getQuantity() != null && product.getQuantity() < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Quantity cannot be negative");
+        }
+        if (product.getImageUrl() != null) {
+            String image = product.getImageUrl().strip();
+            if (!image.isEmpty()) {
+                try {
+                    URI uri = URI.create(image);
+                    if (image.length() > 2048 || !"https".equalsIgnoreCase(uri.getScheme())
+                            || uri.getHost() == null || uri.getUserInfo() != null) {
+                        throw new IllegalArgumentException();
+                    }
+                } catch (IllegalArgumentException ex) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter a valid HTTPS photo URL");
+                }
+            }
+            product.setImageUrl(image.isEmpty() ? null : image);
+        }
+
+        if (product.getDescription() != null) {
+            String description = product.getDescription().strip();
+            if (description.length() > 1000) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Description cannot exceed 1000 characters");
+            }
+            product.setDescription(description.isEmpty() ? null : description);
+        }
+
         if (!Double.isFinite(product.getPrice()) ||
-            product.getPrice() <= 0) {
+            product.getPrice() < 0.01 || product.getPrice() > 999999999.99) {
 
             throw new ResponseStatusException(
                 HttpStatus.BAD_REQUEST,
-                "Price must be a valid number greater than zero"
+                "Price must be between $0.01 and $999,999,999.99"
             );
         }
     }

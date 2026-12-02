@@ -87,7 +87,8 @@
   color: #525252;
 }
 
-.input-group input {
+.input-group input,
+.input-group textarea {
   width: 100%;
   padding: 13px 15px;
   border: 1px solid #dcdfe3;
@@ -98,7 +99,8 @@
   transition: 0.2s ease;
 }
 
-.input-group input:focus {
+.input-group input:focus,
+.input-group textarea:focus {
   outline: none;
   border-color: #f97316;
   background: white;
@@ -263,4 +265,10 @@ footer {
   .primary-btn {
     width: 100%;
   }
+}
+
+@media (max-width: 600px) {
+  .app-container { padding: 20px 12px; }
+  .card, .hero { padding: 16px; }
+  .action-buttons { flex-wrap: wrap; }
 }
